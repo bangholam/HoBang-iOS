@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-deb:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout HoBang-iOS
         uses: actions/checkout@v4
@@ -17,22 +17,19 @@ jobs:
           unzip -o HoBang-iOS-source.zip
           chmod +x scripts/build_all.sh scripts/build_sileo_repo.sh
 
-      - name: Install build tools (ldid, dpkg, xz)
+      - name: Install dependencies
         run: |
-          brew install ldid dpkg xz
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl git unzip zip perl fakeroot rsync dpkg-dev xz-utils
 
-      - name: Setup Theos and iOS SDK
+      - name: Install Theos (Linux iOS Toolchain + SDK)
+        env:
+          CI: true
+          THEOS: /home/runner/theos
         run: |
-          git clone --recursive --depth 1 https://github.com/theos/theos.git ~/theos
-          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
-          mkdir -p ~/theos/sdks
-          if [ -d /tmp/sdks/iPhoneOS14.5.sdk ]; then
-            cp -R /tmp/sdks/iPhoneOS14.5.sdk ~/theos/sdks/
-          else
-            cp -R /tmp/sdks/iPhoneOS*.sdk ~/theos/sdks/
-          fi
-          ls -la ~/theos/sdks
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" < /dev/null
+          echo "THEOS=/home/runner/theos" >> $GITHUB_ENV
+          echo "/home/runner/theos/bin" >> $GITHUB_PATH
 
       - name: Build Rootless & Rootful .deb packages
         run: |
