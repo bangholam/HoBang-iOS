@@ -1,0 +1,48 @@
+name: Build HoBang iOS (.deb for Sileo)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-deb:
+    runs-on: macos-14
+    steps:
+      - name: Checkout HoBang-iOS
+        uses: actions/checkout@v4
+
+      - name: Unpack HoBang-iOS source
+        run: |
+          unzip -o HoBang-iOS-source.zip
+          chmod +x scripts/build_all.sh scripts/build_sileo_repo.sh
+
+      - name: Install build tools (ldid, dpkg, xz)
+        run: |
+          brew install ldid dpkg xz
+
+      - name: Setup Theos and iOS SDK
+        run: |
+          git clone --recursive --depth 1 https://github.com/theos/theos.git ~/theos
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          mkdir -p ~/theos/sdks
+          if [ -d /tmp/sdks/iPhoneOS14.5.sdk ]; then
+            cp -R /tmp/sdks/iPhoneOS14.5.sdk ~/theos/sdks/
+          else
+            cp -R /tmp/sdks/iPhoneOS*.sdk ~/theos/sdks/
+          fi
+          ls -la ~/theos/sdks
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: Build Rootless & Rootful .deb packages
+        run: |
+          ./scripts/build_all.sh
+          ./scripts/build_sileo_repo.sh || true
+
+      - name: Upload Sileo .deb Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HoBang-iOS-Sileo-Debs
+          path: |
+            dist/*.deb
+            sileo-repo/**
